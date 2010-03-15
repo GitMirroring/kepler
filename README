@@ -19,7 +19,7 @@
 Introduction
 ------------
 
-This is the kepler library, version 1.0.
+This is the kepler library, version 1.0.0.
 
 kepler provides a set of functions for performing astronomical calculations. The
 intent is to provide the basic building blocks necessary for more sophisticated
@@ -49,7 +49,8 @@ Examples
 The following sample programs may be found in the `src' subdirectory.
 
 kepler_test.c calls most of the functions in kepler and displays the results in a
-terminal window.
+terminal window. To test the routines in mpc_file.c, you must download the MPC's
+export files from <http://www.cfa.harvard.edu/iau/Ephemerides/Soft00.html>.
 
 rise_set.c is a program that accepts some command line arguments and displays
 the rise, upper transit and set times for the Sun, Moon, planets and Pluto.

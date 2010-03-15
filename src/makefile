@@ -3,8 +3,8 @@ CFLAGS = -D_GNU_SOURCE -c -ansi -pedantic -Wall -I ./
 LDFLAGS = -lm
 OBJS1 = julian_date.o delta-t.o vsop87_data.o vsop87.o fund_args.o elp82b_data.o \
 	elp82b.o iau2006_precession.o iau2000a_data.o iau2000a_nutation.o \
-	coordinates.o sidereal_time.o pluto.o orbital_elements.o aberration.o \
-	earth_figure.o parallax.o kepler_test.o
+	coordinates.o sidereal_time.o pluto.o orbital_elements.o mpc_file.o \
+	aberration.o earth_figure.o parallax.o kepler_test.o
 OBJS2 = julian_date.o vsop87_data.o vsop87.o fund_args.o elp82b_data.o \
 	elp82b.o iau2000a_data.o iau2000a_nutation.o coordinates.o sidereal_time.o \
 	pluto.o delta-t.o rise_set.o
@@ -57,6 +57,10 @@ orbital_elements.o: orbital_elements.c orbital_elements.h julian_date.h \
 	coordinates.h kepler.h
 	$(CC) $(CFLAGS) -o $@ $<
 
+mpc_file.o: mpc_file.c mpc_file.h julian_date.h coordinates.h \
+	orbital_elements.h kepler.h
+	$(CC) $(CFLAGS) -o $@ $<
+
 aberration.o: aberration.c aberration.h fund_args.h julian_date.h coordinates.h
 	$(CC) $(CFLAGS) -o $@ $<
 
@@ -68,7 +72,7 @@ parallax.o: parallax.c parallax.h earth_figure.h kepler.h
 
 kepler_test.o: kepler_test.c julian_date.h delta-t.h vsop87.h elp82b.h \
 	iau2006_precession.h iau2000a_nutation.h coordinates.h sidereal_time.h \
-	pluto.h orbital_elements.h aberration.h parallax.h kepler.h
+	pluto.h mpc_file.h aberration.h parallax.h kepler.h
 	$(CC) $(CFLAGS) -o $@ $<
 
 rise_set.o: rise_set.c rise_set.h julian_date.h vsop87.h elp82b.h \

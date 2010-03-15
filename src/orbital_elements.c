@@ -56,15 +56,14 @@ int elements_to_ephemeris(struct julian_date *tt, struct orbital_elements *elt,
 	int retval;
 	double t,ma,ea,ha,w,y,x,r,ta,a,b,c,d;
 
-	t = (tt->date1 - elt->epoch.osculation.date1) +
-		(tt->date2 - elt->epoch.osculation.date2);
+	t = (tt->date1 - elt->epoch.date1) + (tt->date2 - elt->epoch.date2);
 
 	if (elt->eccentricity < 0) {
 		return ERR_INVALID_ECCENTRICITY;
 	} else if (elt->eccentricity == 0) {
 
 		/* Simple case of a circular orbit */
-		r  = elt->length.semi_major_axis;
+		r  = elt->perihelion;
 		ta = elt->mean_anomaly + elt->daily_motion * t;
 
 	} else if (elt->eccentricity < PARABOLIC_ORBIT) {
@@ -78,11 +77,11 @@ int elements_to_ephemeris(struct julian_date *tt, struct orbital_elements *elt,
 
 		sincos(ea / 2, &x, &y);
 
-		r  = elt->length.semi_major_axis *
-			(1 - elt->eccentricity * (y * y - x * x));
+		r  = elt->perihelion * (1.0 - elt->eccentricity * (y*y - x*x)) /
+			(1.0 - elt->eccentricity);
 
-		ta = atan2(sqrt((1 + elt->eccentricity) /
-				(1 - elt->eccentricity)) * x, y) * 2;
+		ta = atan2(sqrt((1.0 + elt->eccentricity) /
+				(1.0 - elt->eccentricity)) * x, y) * 2;
 
 	} else if (elt->eccentricity == PARABOLIC_ORBIT) {
 
@@ -91,7 +90,7 @@ int elements_to_ephemeris(struct julian_date *tt, struct orbital_elements *elt,
 		y = cbrt(w + sqrt(w * w + 1));
 		x = y - 1 / y;
 
-		r  = elt->length.perihelion * (x * x + 1);
+		r  = elt->perihelion * (x * x + 1);
 		ta = atan(x) * 2;
 
 	} else {
@@ -103,7 +102,7 @@ int elements_to_ephemeris(struct julian_date *tt, struct orbital_elements *elt,
 		if (retval != SUCCESS)
 			return retval;
 
-		r  = elt->length.perihelion * (1 - elt->eccentricity * cosh(ha));
+		r  = elt->perihelion * (1 - elt->eccentricity * cosh(ha));
 
 		ta = atan2(sqrt(elt->eccentricity * elt->eccentricity - 1) *
 			sinh(ha), elt->eccentricity - cosh(ha));
@@ -135,49 +134,31 @@ int elements_to_ephemeris(struct julian_date *tt, struct orbital_elements *elt,
 int eccentric_anomaly(double mean_ano, double ecc, double *ecc_ano)
 {
 	u_short i;
-	const u_short N = 5;
+	const u_short N = 6;
 	double ea,dea,c_ea,s_ea,x,y;
 
+	/*
+	 * Solve Kepler's equation for elliptic orbits using the 
+	 * Laguerre method (Reference 1).
+	 */
 	ea = mean_ano + ecc * sin(mean_ano);
 
-	/* Solve Kepler's equation for elliptic orbits */
-	if (ecc < 0.50) {
+	for (i = 0; i < kepler_equation_max_iters; i++) {
+		sincos(ea, &s_ea, &c_ea);
 
-		/* For small eccentricities, use the Newton-Raphson method */
-		for (i = 0; i < kepler_equation_max_iters; i++) {
-			sincos(ea, &s_ea, &c_ea);
+		dea = N * (mean_ano - ea  + ecc * s_ea);
+		x = 1 - ecc * c_ea;
+		y = sqrt(fabs((N - 1) * ((N - 1) * x * x + ecc * s_ea * dea)));
 
-			dea = (mean_ano - ea  + ecc * s_ea) / (1 - ecc * c_ea);
-			ea += dea;
+		if (fabs(x + y) > fabs(x - y))
+			dea = dea / (x + y);
+		else
+			dea = dea / (x - y);
 
-			if (fabs(dea) < kepler_equation_precision)
-				break;
-		}
+		ea += dea;
 
-	} else {
-
-		/* 
-		 * For large eccentricities, use the Laguerre method with N = 5.
-		 * See Reference 1 for details.
-		 */
-		for (i = 0; i < kepler_equation_max_iters; i++) {
-			sincos(ea, &s_ea, &c_ea);
-
-			dea = N * (mean_ano - ea  + ecc * s_ea);
-			x = 1 - ecc * c_ea;
-			y = sqrt(fabs((N - 1) * ((N - 1)*x*x + ecc*s_ea*dea)));
-
-			if (fabs(x + y) > fabs(x - y))
-				dea = dea / (x + y);
-			else
-				dea = dea / (x - y);
-
-			ea += dea;
-
-			if (fabs(dea) < kepler_equation_precision)
-				break;
-		}
-
+		if (fabs(dea) < kepler_equation_precision)
+			break;
 	}
 
 #ifdef _DEBUG
@@ -205,12 +186,25 @@ int eccentric_anomaly(double mean_ano, double ecc, double *ecc_ano)
 int hyperbolic_anomaly(double mean_ano, double ecc, double *hyp_ano)
 {
 	u_short i;
-	double ha,dha;
+	double ha,dha,x,y;
+	const u_short N = 6;
 
-	/* Solve Kepler's equation for hyperbolic orbits using Newton-Raphson */
-	ha = log(mean_ano * 2 / ecc + 1.8);
+	/*
+	 * Solve Kepler's equation for hyperbolic orbits using the
+	 * Laguerre method (Reference 1).
+	 */
+	ha = mean_ano;
+
 	for (i = 0; i < kepler_equation_max_iters; i++) {
-		dha = (ha + mean_ano - ecc * sinh(ha)) / (ecc * cosh(ha) - 1);
+		dha = N * (mean_ano + ha - ecc * sinh(ha));
+		x = ecc * cosh(ha) - 1;
+		y = sqrt(fabs((N - 1) * ((N - 1) * x * x + dha * ecc * sinh(ha))));
+ 
+		if (fabs(x + y) > fabs(x - y))
+			dha = dha / (x + y);
+		else
+			dha = dha / (x - y);
+
 		ha += dha;
 
 		if (fabs(dha) < kepler_equation_precision)
