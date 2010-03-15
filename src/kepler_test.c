@@ -28,7 +28,7 @@
 #include <pluto.h>
 #include <iau2006_precession.h>
 #include <iau2000a_nutation.h>
-#include <orbital_elements.h>
+#include <mpc_file.h>
 #include <aberration.h>
 
 void display_copyright()
@@ -41,12 +41,14 @@ void display_usage()
 {
 	printf("Usage: kepler_test [OPTION]\n");
 	printf("Test all the functions in the kepler library\n\n");
-	printf("  -h, --help    Display this help screen and exit\n");
-	printf("  -v, --version Display version number and exit\n");
+	printf("  -a, --all     display all minor planets and comets\n");
+	printf("  -h, --help    display this help screen and exit\n");
+	printf("  -v, --version display version number and exit\n");
 }
 
-void parse_command_line(int argc, char *argv[])
+void parse_command_line(int argc, char *argv[], int *show_all)
 {
+	*show_all = 0;
 	if (argc > 1) {
 		if (!strcmp(argv[1], "-h") || !strcmp(argv[1], "--help")) {
 			display_usage();
@@ -57,24 +59,30 @@ void parse_command_line(int argc, char *argv[])
 			display_copyright();
 			exit(0);
 		}
+
+		if (!strcmp(argv[1], "-a") || !strcmp(argv[1], "--all"))
+			*show_all = 1;
 	}
 }
 
 int main(int argc, char *argv[])
 {
-	int i,year,month,day,retval;
+	FILE *fp;
+	int i,year,month,day,retval,show_all;
 	struct julian_date jd;
-	struct orbital_elements elt;
 	struct ecliptic_coordinates ecl;
 	struct equatorial_coordinates eq;
-	struct rectangular_coordinates xyz[10],sun = {0, 0, 0};
+	struct rectangular_coordinates xyz[9],sun = {0, 0, 0};
+	struct mpc_body inf;
 	double radius,dist,df,epsilon,d_psi,d_eps,prec_matrix[3][3],
 		nut_matrix[3][3],mst,ast,d_ra,d_dec;
+	char buf[256];
 	static char *planet_names[] = {"Mercury","Venus","Earth","Mars",
 				       "Jupiter","Saturn","Uranus","Neptune",
-				       "Pluto","Varuna"};
+				       "Pluto"};
+	static char *mpc_files[] = {"Soft00Distant.txt", "Soft00Cmt.txt"};
 
-	parse_command_line(argc, argv);
+	parse_command_line(argc, argv, &show_all);
 
 	calendar_to_julian_date(2000, 1, 1, &jd);
 	printf("\nJulian date for 2000-01-01 00:00:00 UT = %10.2f\n",
@@ -96,28 +104,10 @@ int main(int argc, char *argv[])
 
 	jd.date1 = 2455200.50; 
 	jd.date2 = 0;
-	printf("\nHeliocentric rectangular coordinates for 2010-01-04 00:00:00 TDB (in AU, AU, AU)\n\n");
-	for (i = MERCURY; i <= NEPTUNE + 2; i++) {
+	printf("\nHeliocentric equatorial coordinates for 2010-01-04 00:00:00 TDB (in AU, AU, AU)\n\n");
+	for (i = MERCURY; i <= NEPTUNE + 1; i++) {
 		if (i == NEPTUNE + 1) {
 			pluto_coordinates(&jd, &xyz[i]);
-		} else if (i == NEPTUNE + 2) {
-			/* Elements obtained from Minor Planet Center circular */
-			elt.epoch.osculation.date1 = 2455200.50;
-			elt.epoch.osculation.date2 = 0;
-			elt.mean_anomaly = 102.26578 * DEG_TO_RAD;
-			elt.daily_motion = 0.00351269 * DEG_TO_RAD;
-			elt.length.semi_major_axis = 42.8591099;
-			elt.eccentricity = 0.0560471;
-			elt.arg_perihelion = 265.57217 * DEG_TO_RAD;
-			elt.lon_asc_node = 97.31239 * DEG_TO_RAD;
-			elt.inclination = 17.19696 * DEG_TO_RAD;
-
-			retval = elements_to_ephemeris(&elt.epoch.osculation,
-						&elt, &xyz[i]);
-			if (retval == SUCCESS)
-				rotate_ecliptic_to_equator(epsilon, &xyz[i]);
-			else
-				printf("\nelements_to_ephemeris() error : %d\n", retval);
 		} else {
 			vsop87_coordinates(i, &jd, &xyz[i]);
 			vsop87_ecliptic_to_equator(&xyz[i]);
@@ -133,7 +123,7 @@ int main(int argc, char *argv[])
 		ecl.longitude, ecl.latitude, radius);
 
 	printf("\nEquatorial coordinates for 2010-01-04 00:00:00 TDB (in hours, degrees, AU)\n\n");
-	for (i = MERCURY; i <= NEPTUNE + 2; i++) {
+	for (i = MERCURY; i <= NEPTUNE + 1; i++) {
 		if (i == 2)
 			continue;
 
@@ -210,6 +200,43 @@ int main(int argc, char *argv[])
 	annual_aberration(&jd, &eq, &d_ra, &d_dec);
 	printf("\nAnnual aberration for Theta-Persei on 2028-11-13.19 TDB: RA = %13.10f, Dec = %13.10f (rad)\n",
 		d_ra, d_dec);
+
+	jd.date1 = 2455200.50;
+	jd.date2 = 0;
+	printf("\nHeliocentric ecliptic coordinates for 2010-01-04 00:00:00 TT\n");
+	printf("MP|LP|SP|DC ID [name]: eccentricity, x (AU), y (AU), z (AU), absolute magnitude\n");
+	printf("MP = Minor planet, LP = Long-period comet, SP = Short-period comet, DC = Defunct comet\n\n");
+
+	for (i = 0; i < sizeof(mpc_files) / sizeof(mpc_files[0]); i++) {
+		fp = fopen(mpc_files[i], "r");
+		if (fp) {
+			while (fgets(buf, 256, fp)) {
+				if (i == 0)
+					retval = minor_planet_info(buf, &jd, &inf);
+				else if (i == 1)
+					retval = comet_info(buf, &jd, &inf);
+
+				printf("\t%s %11s [%35s]: %9.7f, %13.9f, %13.9f, %13.9f, %5.2f",
+					inf.type == MINOR_PLANET ? "MP" :
+					inf.type == LONG_PERIOD_COMET ? "LP" :
+					inf.type == SHORT_PERIOD_COMET ? "SP" : "DC",
+					inf.id, inf.name, inf.elements.eccentricity,
+					inf.position.x,	inf.position.y,
+					inf.position.z,	inf.magnitude);
+
+				if (retval == SUCCESS)
+					printf("\n");
+				else
+					printf(" error = %d\n", retval);
+
+				if (!show_all)
+					break;
+			}
+
+			fclose(fp);
+		} else
+			printf("Error opening %s\n", mpc_files[i]);
+	}
 
 	return 0;
 }

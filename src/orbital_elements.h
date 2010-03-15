@@ -33,43 +33,22 @@
  * expected or returned.
  *
  * These values may be obtained from the circulars of the Minor Planet 
- * Center, the Astronomical Almanac or other publications.
+ * Center, the Astronomical Almanac or other publications. See mpc_file.c
+ * for some ways in which this structure is used.
  **/
 struct orbital_elements {
-	/** Used to specify the epoch */
-	union {
-		/** Epoch of osculation for elliptic orbits */
-		struct julian_date osculation;
+	struct julian_date epoch; /**< Epoch of osculation */
 
-		/**
-		 * Epoch of perihelion passage for parabolic 
-		 * and hyperbolic orbits
-		 **/
-		struct julian_date perihelion;
-	} epoch;
-
-	double mean_anomaly; /**< Mean anomaly in radians */
+	double mean_anomaly; /**< Mean anomaly in radians at epoch */
 	double daily_motion; /**< Daily motion in radians/day */
 
-	/** Used to specify the length of the orbit */
-	union {
-		/** Semi-major axis in AU for elliptic orbits */
-		double semi_major_axis;
+	double perihelion; /**< Perihelion distance in AU */
+	double eccentricity; /**< Eccentricity of the orbit */
 
-		/**
-		 * Distance of the perihelion in AU for parabolic
-		 * and hyperbolic orbits 
-		 **/
-		double perihelion;
-	} length;
-
-	double eccentricity;  /**< Eccentricity of the orbit */
-
+	/** The values for the orbit's orientation must be referred to J2000 **/
 	double arg_perihelion; /**< Argument of the perihelion in radians */
 	double lon_asc_node; /**< Longitude of the ascending node in radians */
-
-	/** Inclination of the orbit to the ecliptic in radians */
-	double inclination; 
+	double inclination; /**< Inclination of the orbit in radians */
 };
 
 /**

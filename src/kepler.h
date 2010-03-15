@@ -20,9 +20,10 @@
 #define _KEPLER_H_
 
 #include <math.h>
+#include <string.h>
 
 #define PROG_NAME		"kepler"
-#define PROG_VERSION		"1.0"
+#define PROG_VERSION		"1.0.0"
 #define PROG_VERSION_STRING	PROG_NAME " version " PROG_VERSION "\n"
 #define PROG_COPYRIGHT		\
 	"Copyright (C) 2010 Shiva Iyer <shiva.iyer AT g m a i l DOT c o m>\n\n" \
@@ -32,12 +33,16 @@
 	"implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.\n"
 
 #define SUCCESS                 	0
+
 #define ERR_INVALID_PLANET         	-1
 #define ERR_INVALID_DATE        	-2
+
 #define ERR_INVALID_ECCENTRICITY	-3
 #define ERR_CONVERGENCE			-4
 
-#define PI                      3.141592653589793238462643
+#define ERR_INVALID_DATA		-5
+
+#define PI			3.141592653589793238462643
 #define TWO_PI			6.283185307179586476925287
 
 #define SQROOT_TWO		1.414213562373095048801689
@@ -145,6 +150,21 @@ static __inline__ void swap(double *x, double *y)
 	tmp = *x;
 	*x = *y;
 	*y = tmp;
+}
+
+/**
+ * Version of the standard C function strncpy that always NULL terminates
+ *
+ * @param[in,out] dest Destination string.
+ * @param[in] src Source string.
+ * @param[in] len Maximum number of characters to copy.
+ **/
+static __inline__ char *strncpyn(char *dest, const char *src, size_t len)
+{
+	strncpy(dest, src, len);
+	dest[len] = '\0';
+
+	return dest;
 }
 
 #endif
