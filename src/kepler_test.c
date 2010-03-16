@@ -80,7 +80,7 @@ int main(int argc, char *argv[])
 	static char *planet_names[] = {"Mercury","Venus","Earth","Mars",
 				       "Jupiter","Saturn","Uranus","Neptune",
 				       "Pluto"};
-	static char *mpc_files[] = {"Soft00Distant.txt", "Soft00Cmt.txt"};
+	static char *mpc_files[] = {"MPCORB.DAT", "COMET.DAT"};
 
 	parse_command_line(argc, argv, &show_all);
 

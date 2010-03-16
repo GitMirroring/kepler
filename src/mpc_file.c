@@ -1,5 +1,5 @@
 /*
- * mpc_file.c - Routines for parsing MPC object data files
+ * mpc_file.c - Routines for parsing MPC Orbit Database files
  * Copyright (C) 2010 Shiva Iyer <shiva.iyer AT g m a i l DOT c o m>
  *
  * This program is free software: you can redistribute it and/or modify
@@ -24,10 +24,11 @@
 #include <mpc_file.h>
 
 /**
- * Parses data in the MPC's orbital element export format for minor planets. For
- * details, see <http://www.cfa.harvard.edu/iau/info/MPOrbitFormat.html>.
+ * Parses data in the MPC's Orbit Database for minor planets. For details on the
+ * format, see <http://www.cfa.harvard.edu/iau/info/MPOrbitFormat.html>.
+ * Download the database from <http://www.cfa.harvard.edu/iau/MPCORB.html>.
  *
- * @param[in] data A line of data from the MPC minor planet export file.
+ * @param[in] data A line of data from the MPCORB minor planet database file.
  * @param[in] tt TT to be used for calculations.
  * @param[out] info The minor planet's details and heliocentric coordinates.
  * The reference frame is the equinox & ecliptic of J2000.
@@ -78,15 +79,16 @@ int minor_planet_info(char *data, struct julian_date *tt, struct mpc_body *info)
 		/* Strip leading and trailing spaces in name (if provided) */
 		for (i = 166; i < l && isspace(data[i]); i++) ;
 
-		strncpyn(info->name, data + i, 28);
-
-		i = strlen(info->name);
-		if (i >= 2 && info->name[i - 1] == '\n')
-			info->name[i - 1] = '\0';
+		strncpyn(info->name, data + i, 194 - i);
+		for (i = strlen(info->name) - 1; i >= 0 && isspace(info->name[i]); i--)
+			info->name[i] = '\0';
 	}
 
 	info->type = MINOR_PLANET;
+
+	/* Parse the absolute magnitude, H and slope parameter, G */
 	info->magnitude = atof(strncpyn(tmp, data + 8, 5));
+	info->slope = atof(strncpyn(tmp, data + 14, 5));
 
 	/* Unpack epoch of osculation */
 	year = MPC_UNPACK(data[20]) * 100 + MPC_UNPACK(data[21]) * 10 +
@@ -107,17 +109,18 @@ int minor_planet_info(char *data, struct julian_date *tt, struct mpc_body *info)
 	 * The MPC provides only the semi-major axis for minor planets, so the
 	 * perihelion distance must be calculated
 	 */
-	info->elements.perihelion = atof(strncpyn(tmp, data + 92, 11)) *
-		fabs(1.0 - info->elements.eccentricity);
+	info->elements.perihelion = fabs(atof(strncpyn(tmp, data + 92, 11)) *
+					(1 - info->elements.eccentricity));
 
 	return elements_to_ephemeris(tt, &info->elements, &info->position);
 }
 
 /**
- * Parses data in the MPC's orbital element export format for comets. For 
- * details, see <http://www.cfa.harvard.edu/iau/info/CometOrbitFormat.html>.
+ * Parses data in the MPC's Orbit Database for comets. For details on the
+ * format, see <http://www.cfa.harvard.edu/iau/info/CometOrbitFormat.html>.
+ * Download the database from <http://www.cfa.harvard.edu/iau/MPCORB.html>.
  *
- * @param[in] data A line of data from the MPC comet export file.
+ * @param[in] data A line of data from the MPCORB comet database file.
  * @param[in] tt TT to be used for calculations.
  * @param[out] info The comet's details and heliocentric coordinates. The 
  * reference frame is the equinox & ecliptic of J2000.
@@ -168,8 +171,10 @@ int comet_info(char *data, struct julian_date *tt, struct mpc_body *info)
 		}
 	}
 
-	/* Strip trailing spaces in the name */
-	strncpyn(info->name, data + 102, sizeof(info->name) - 1);
+	/* Strip leading and trailing spaces in the name */
+ 	for (i = 102; i < l && isspace(data[i]); i++) ;
+
+	strncpyn(info->name, data + i, sizeof(info->name) - 1);
 	for (i = strlen(info->name) - 1; i >= 0 && isspace(info->name[i]); i--)
 		info->name[i] = '\0';
 
@@ -191,7 +196,9 @@ int comet_info(char *data, struct julian_date *tt, struct mpc_body *info)
 		break;
 	}
 
+	/* Parse the absolute magnitude, H and slope parameter, G */
 	info->magnitude = atof(strncpyn(tmp, data + 91, 4));
+	info->slope = atof(strncpyn(tmp, data + 96, 5));
 
 	/* Get epoch of perihelion passage */
 	year = atoi(strncpyn(tmp, data + 14, 4));
@@ -216,11 +223,10 @@ int comet_info(char *data, struct julian_date *tt, struct mpc_body *info)
 	info->elements.perihelion = atof(strncpyn(tmp, data + 30, 9));
 
 	/*
-	 * For comets, the MPC provides only the perihelion distance, so the
+	 * The MPC provides only the perihelion distance for comets, so the
 	 * semi-major axis must be calculated
 	 */
-	sma = fabs(info->elements.perihelion /
-		(1.0 - info->elements.eccentricity));
+	sma = fabs(info->elements.perihelion / (1 - info->elements.eccentricity));
 
 	/* Calculate the daily motion using standard equations of dynamics */
 	info->elements.daily_motion = GAUSS_GRAV_CONSTANT / (sma * sqrt(sma));

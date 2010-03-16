@@ -49,8 +49,8 @@ Examples
 The following sample programs may be found in the `src' subdirectory.
 
 kepler_test.c calls most of the functions in kepler and displays the results in a
-terminal window. To test the routines in mpc_file.c, you must download the MPC's
-export files from <http://www.cfa.harvard.edu/iau/Ephemerides/Soft00.html>.
+terminal window. To test the routines in mpc_file.c, you must download the MPC
+Orbit Database files from <http://www.cfa.harvard.edu/iau/MPCORB.html>.
 
 rise_set.c is a program that accepts some command line arguments and displays
 the rise, upper transit and set times for the Sun, Moon, planets and Pluto.
