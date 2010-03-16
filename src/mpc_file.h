@@ -1,5 +1,5 @@
 /*
- * mpc_file.h - Declarations for parsing MPC object data files
+ * mpc_file.h - Declarations for parsing MPC Orbit Database files
  * Copyright (C) 2010 Shiva Iyer <shiva.iyer AT g m a i l DOT c o m>
  *
  * This program is free software: you can redistribute it and/or modify
@@ -27,7 +27,7 @@
 	(c >= 97 ? c - 61 : (c >= 65 ? c - 55 : c - 48))
 
 /**
- * The types of celestial bodies included in the MPC export files.
+ * The types of celestial bodies included in the MPCORB Database.
  **/
 enum mpc_body_types {
 	MINOR_PLANET,
@@ -38,14 +38,15 @@ enum mpc_body_types {
 };
 
 /**
- * Used to store the details of a celestial body in the MPC export files.
+ * Used to store the details of a celestial body in the MPCORB Database.
  **/
 struct mpc_body {
 	char id[12]; /**< The body's ID or unpacked provisional designation */
 	char name[36]; /**< The body's name, if it is included in the file */
 	enum mpc_body_types type; /**< The type of body */
 
-	double magnitude; /**< The body's absolute magnitude */
+	double magnitude; /**< The body's absolute magnitude, H */
+	double slope; /**< Slope parameter, G */
 
 	struct orbital_elements elements; /**< The body's orbital elements */
 
